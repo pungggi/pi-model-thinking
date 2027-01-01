@@ -1,0 +1,59 @@
+{
+  "name": "pi-model-thinking",
+  "version": "0.1.0",
+  "description": "Per-model thinking policy for pi: a fixed level, or the last level you set on that model.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi.dev",
+    "pi-extension",
+    "thinking",
+    "model"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "files": [
+    "CHANGELOG.md",
+    "src",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pungggi/pi-model-thinking.git"
+  },
+  "homepage": "https://github.com/pungggi/pi-model-thinking#readme",
+  "bugs": {
+    "url": "https://github.com/pungggi/pi-model-thinking/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.12.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "prepublishOnly": "node -e \"if(!process.env.CI)throw new Error('publish via release.yml CI: push a v* tag. Manual npm publish is blocked.')\"",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run test"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

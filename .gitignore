@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.js
+*.d.ts
+*.js.map
+.DS_Store
+Thumbs.db
+
+# pi per-package state: runtime caches, scratch notes, machine-specific settings.
+# Nothing under .pi/ is tracked here. Ignoring the whole folder keeps `git add -A`
+# in the release recipe from committing it.
+.pi/
