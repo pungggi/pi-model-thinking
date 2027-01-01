@@ -86,6 +86,7 @@ export type Command =
 	| { kind: "clear"; key: string | undefined }
 	| { kind: "set-last"; key: string | undefined }
 	| { kind: "set-fixed"; key: string | undefined; level: ThinkingLevel }
+	| { kind: "set-session"; key: string | undefined; level: ThinkingLevel | undefined }
 	| { kind: "error"; message: string };
 
 /** `key` undefined means the current model. A model key is `provider/modelId`. */
@@ -97,37 +98,61 @@ export function parseCommand(args: string): Command {
 		if (token === "list") return { kind: "list" };
 		if (token === "clear") return { kind: "clear", key: undefined };
 		if (token === "last") return { kind: "set-last", key: undefined };
+		if (token === "session") return { kind: "set-session", key: undefined, level: undefined };
 		if (isThinkingLevel(token)) return { kind: "set-fixed", key: undefined, level: token };
 		return { kind: "error", message: usage() };
 	}
 	if (parts.length === 2) {
 		const key = parts[0]!;
-		if (!key.includes("/")) return { kind: "error", message: usage() };
 		const action = parts[1]!.toLowerCase();
+		if (!key.includes("/")) {
+			// `session <level>` and `session clear` act on the current model.
+			if (key.toLowerCase() === "session") {
+				if (action === "clear") return { kind: "set-session", key: undefined, level: undefined };
+				if (isThinkingLevel(action)) return { kind: "set-session", key: undefined, level: action };
+			}
+			return { kind: "error", message: usage() };
+		}
 		if (action === "clear") return { kind: "clear", key };
 		if (action === "last") return { kind: "set-last", key };
 		if (isThinkingLevel(action)) return { kind: "set-fixed", key, level: action };
 		return { kind: "error", message: usage() };
 	}
+	if (parts.length === 3) {
+		const key = parts[0]!;
+		const verb = parts[1]!.toLowerCase();
+		const action = parts[2]!.toLowerCase();
+		if (key.includes("/") && verb === "session") {
+			if (action === "clear") return { kind: "set-session", key, level: undefined };
+			if (isThinkingLevel(action)) return { kind: "set-session", key, level: action };
+		}
+	}
 	return { kind: "error", message: usage() };
 }
 
 export function usage(): string {
-	return "Usage: /model-thinking [provider/modelId] last|off|minimal|low|medium|high|xhigh|max|clear|list";
+	return "Usage: /model-thinking [provider/modelId] last|<level>|clear|list | session <level> | session clear";
 }
 
-export function formatShow(key: string | undefined, data: StoreData, currentLevel: string | undefined): string {
+export function formatShow(
+	key: string | undefined,
+	data: StoreData,
+	currentLevel: string | undefined,
+	sessionPin?: ThinkingLevel | undefined,
+): string {
 	if (!key) return "No model selected.";
+	const sessionText = sessionPin ? ` Session pin ${sessionPin}.` : "";
+	const levelText = `Session level ${currentLevel ?? "unknown"}.`;
 	const policy = data.policies[key];
 	const remembered = data.last[key];
 	if (!policy) {
-		return `${key}: no policy (stock default). Session level ${currentLevel ?? "unknown"}.`;
+		return `${key}: no policy (stock default).${sessionText} ${levelText}`;
 	}
 	if (policy.mode === "fixed") {
-		return `${key}: fixed ${policy.level}. Session level ${currentLevel ?? "unknown"}.`;
+		return `${key}: fixed ${policy.level}.${sessionText} ${levelText}`;
 	}
 	const rememberedText = remembered ? `remembered ${remembered}` : "nothing remembered yet";
-	return `${key}: last user setting (${rememberedText}). Session level ${currentLevel ?? "unknown"}.`;
+	return `${key}: last user setting (${rememberedText}).${sessionText} ${levelText}`;
 }
 
 export function formatList(data: StoreData): string {
@@ -146,13 +171,17 @@ export function formatList(data: StoreData): string {
 export type LevelSink = (level: ThinkingLevel) => void;
 
 /**
- * Owns the settled model and the "we just wrote this" flag.
+ * Owns the settled model, the "we just wrote this" flag and the session pins.
  * Call the methods in the order pi emits the events.
+ *
+ * A session pin lives in memory and belongs to one model. It wins over the stored
+ * policy for that model until it is cleared. The other models keep their policy.
  */
 export class ThinkingPolicy {
 	settledKey: string | undefined;
 	private applying = false;
 	private suppressKey: string | undefined;
+	private readonly sessionPins = new Map<string, ThinkingLevel>();
 
 	constructor(
 		private readonly data: StoreData,
@@ -184,9 +213,15 @@ export class ThinkingPolicy {
 		});
 	}
 
+	/** A pin is a user choice for this session. It must not leak into the stored memory. */
+	private hasSessionPin(key: string | undefined): boolean {
+		return !!key && this.sessionPins.has(key);
+	}
+
 	onThinkingLevel(level: string, model: ModelRef | undefined): void {
 		const key = modelKey(model);
 		if (!isThinkingLevel(level)) return;
+		if (this.hasSessionPin(key)) return;
 		if (
 			!shouldRemember({
 				applying: this.applying,
@@ -217,15 +252,38 @@ export class ThinkingPolicy {
 		this.save();
 	}
 
+	/** Level pinned for this session on `key`, or undefined. */
+	sessionPin(key: string | undefined): ThinkingLevel | undefined {
+		if (!key) return undefined;
+		return this.sessionPins.get(key);
+	}
+
+	/** Pins `key` for this session. Nothing is saved to disk. */
+	setSessionPin(key: string, level: ThinkingLevel, applyNow: boolean, setLevel: LevelSink): void {
+		this.sessionPins.set(key, level);
+		if (applyNow) this.apply(key, setLevel);
+	}
+
+	/** Removes the session pin on `key`. Returns true when a pin existed. */
+	clearSessionPin(key: string): boolean {
+		return this.sessionPins.delete(key);
+	}
+
 	clear(key: string): boolean {
+		this.sessionPins.delete(key);
 		if (!this.data.policies[key]) return false;
 		delete this.data.policies[key];
 		this.save();
 		return true;
 	}
 
+	/** Applies pin or policy for `key` now. Used when a pin is removed by hand. */
+	reapply(key: string, setLevel: LevelSink): void {
+		this.apply(key, setLevel);
+	}
+
 	private apply(key: string, setLevel: LevelSink): void {
-		const level = levelToApply(this.data, key);
+		const level = this.sessionPins.get(key) ?? levelToApply(this.data, key);
 		if (!level) return;
 		this.applying = true;
 		try {
