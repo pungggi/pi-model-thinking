@@ -1,14 +1,15 @@
 {
   "name": "pi-model-thinking",
   "version": "0.1.0",
-  "description": "Per-model thinking policy for pi: a fixed level, or the last level you set on that model.",
+  "description": "Per-model thinking policy for pi: pin a fixed thinking level per model, or restore the last level you set on that model.",
   "keywords": [
     "pi-package",
     "pi",
     "pi.dev",
     "pi-extension",
     "thinking",
-    "model"
+    "model",
+    "reasoning"
   ],
   "license": "MIT",
   "type": "module",
