@@ -144,6 +144,82 @@ describe("ThinkingPolicy", () => {
 	});
 });
 
+describe("session pins", () => {
+	it("wins over the policy on the active model and on the way back", () => {
+		const rig = memory();
+		rig.data.policies["p/A"] = { mode: "fixed", level: "low" };
+		rig.policy.onSessionStart("new", { provider: "p", id: "A" }, false, rig.setLevel);
+		rig.applied.length = 0;
+
+		rig.policy.setSessionPin("p/A", "high", true, rig.setLevel);
+		rig.policy.onModelSelect({ provider: "p", id: "B" }, rig.setLevel);
+		rig.policy.onModelSelect({ provider: "p", id: "A" }, rig.setLevel);
+
+		expect(rig.applied).toEqual(["high", "high"]);
+		expect(rig.saved).toEqual([]);
+		expect(rig.data.policies["p/A"]).toEqual({ mode: "fixed", level: "low" });
+	});
+
+	it("does not leak an in-session cycle into the last memory", () => {
+		const rig = memory();
+		rig.data.policies["p/A"] = { mode: "last" };
+		rig.data.last["p/A"] = "medium";
+		rig.policy.onSessionStart("new", { provider: "p", id: "A" }, false, rig.setLevel);
+		rig.policy.setSessionPin("p/A", "high", true, rig.setLevel);
+		rig.policy.onThinkingLevel("max", { provider: "p", id: "A" });
+
+		expect(rig.data.last["p/A"]).toBe("medium");
+		expect(rig.saved).toEqual([]);
+	});
+
+	it("does not touch other models", () => {
+		const rig = memory();
+		rig.data.policies["p/B"] = { mode: "fixed", level: "low" };
+		rig.policy.onSessionStart("new", { provider: "p", id: "A" }, false, rig.setLevel);
+		rig.policy.setSessionPin("p/A", "high", true, rig.setLevel);
+		rig.applied.length = 0;
+
+		rig.policy.onModelSelect({ provider: "p", id: "B" }, rig.setLevel);
+
+		expect(rig.applied).toEqual(["low"]);
+		expect(rig.policy.sessionPin("p/A")).toBe("high");
+		expect(rig.policy.sessionPin("p/B")).toBeUndefined();
+	});
+
+	it("session clear restores the policy and forgets the pin", () => {
+		const rig = memory();
+		rig.data.policies["p/A"] = { mode: "last" };
+		rig.data.last["p/A"] = "medium";
+		rig.policy.onSessionStart("new", { provider: "p", id: "A" }, false, rig.setLevel);
+		rig.policy.setSessionPin("p/A", "high", true, rig.setLevel);
+		rig.applied.length = 0;
+
+		expect(rig.policy.clearSessionPin("p/A")).toBe(true);
+		rig.policy.reapply("p/A", rig.setLevel);
+
+		expect(rig.applied).toEqual(["medium"]);
+		expect(rig.policy.sessionPin("p/A")).toBeUndefined();
+		expect(rig.policy.clearSessionPin("p/A")).toBe(false);
+	});
+
+	it("is dropped together with the policy", () => {
+		const rig = memory();
+		rig.data.policies["p/A"] = { mode: "fixed", level: "low" };
+		rig.policy.setSessionPin("p/A", "high", false, rig.setLevel);
+		expect(rig.policy.clear("p/A")).toBe(true);
+		expect(rig.policy.sessionPin("p/A")).toBeUndefined();
+	});
+
+	it("is gone on a new session", () => {
+		const rig = memory();
+		rig.policy.setSessionPin("p/A", "high", false, rig.setLevel);
+		rig.policy.onSessionStart("new", { provider: "p", id: "A" }, false, rig.setLevel);
+		expect(rig.policy.sessionPin("p/A")).toBe("high");
+		rig.policy.onSessionStart("reload", { provider: "p", id: "A" }, false, rig.setLevel);
+		expect(rig.policy.sessionPin("p/A")).toBe("high");
+	});
+});
+
 describe("parseCommand", () => {
 	it("parses show, list, current-model actions, and a model key", () => {
 		expect(parseCommand("")).toEqual({ kind: "show" });
@@ -151,6 +227,16 @@ describe("parseCommand", () => {
 		expect(parseCommand("HIGH")).toEqual({ kind: "set-fixed", key: undefined, level: "high" });
 		expect(parseCommand("zai/glm-5.4 last")).toEqual({ kind: "set-last", key: "zai/glm-5.4" });
 		expect(parseCommand("nope")).toEqual({ kind: "error", message: expect.stringContaining("/model-thinking") });
+	});
+
+	it("parses a session pin for the current model, for a named model, and its clear form", () => {
+		expect(parseCommand("session high")).toEqual({ kind: "set-session", key: undefined, level: "high" });
+		expect(parseCommand("session")).toEqual({ kind: "set-session", key: undefined, level: undefined });
+		expect(parseCommand("session clear")).toEqual({ kind: "set-session", key: undefined, level: undefined });
+		expect(parseCommand("zai/glm-5.4 session low")).toEqual({ kind: "set-session", key: "zai/glm-5.4", level: "low" });
+		expect(parseCommand("zai/glm-5.4 session clear")).toEqual({ kind: "set-session", key: "zai/glm-5.4", level: undefined });
+		expect(parseCommand("session nope")).toMatchObject({ kind: "error" });
+		expect(parseCommand("zai/glm-5.4 session nope")).toMatchObject({ kind: "error" });
 	});
 });
 
@@ -161,6 +247,13 @@ describe("formatters", () => {
 		data.policies["p/A"] = { mode: "last" };
 		expect(formatShow("p/A", data, "max")).toContain("nothing remembered yet");
 		expect(formatList(data)).toBe("p/A: last");
+	});
+
+	it("shows an active session pin next to the policy", () => {
+		const data = emptyStore();
+		data.policies["p/A"] = { mode: "fixed", level: "low" };
+		expect(formatShow("p/A", data, "high", "high")).toContain("Session pin high.");
+		expect(formatShow("p/A", data, "low")).not.toContain("Session pin");
 	});
 });
 
