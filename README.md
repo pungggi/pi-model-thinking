@@ -22,13 +22,13 @@ On a switch, stock runs first. This package runs after, so a policy here wins fo
 
 ## Install
 
-From npm, once `0.1.0` is published:
+From npm:
 
 ```bash
 pi install npm:pi-model-thinking
 ```
 
-From the local checkout before that:
+From the local checkout instead:
 
 ```bash
 pi install ~/source/pi/packages/pi-model-thinking
