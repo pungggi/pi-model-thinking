@@ -5,8 +5,8 @@
 - **Repo:** `pungggi/pi-model-thinking`, public, default branch `main`. Created 2027-01-01.
 - **npm name:** `pi-model-thinking`. `0.1.0` published manually on 2027-01-01 (npm user `ngsoftware`, no provenance, as the bootstrap requires).
 - **Guard:** `prepublishOnly` is back on `main` (`74c53dc`). Local `npm publish` is blocked again.
-- **Trusted Publisher:** the owner adds it on npmjs.com. See the table below. Tick **Allowed actions: `npm publish`**.
-- **`0.1.1` / `0.2.0`:** the first CI publish validates the Trusted Publisher and must land within 2 days of creating it. `main` is at `0.2.0` (session pin + picker, PR #4). Tag `v0.2.0`; do not bother with `v0.1.1`, the version in `package.json` is already `0.2.0`.
+- **Trusted Publisher:** configured and verified. Tag `v0.2.0` on `aa69cdd` published `0.2.0` on 2027-01-01 19:45 UTC through GitHub Actions with OIDC and a signed provenance statement (`_npmUser` is `GitHub Actions <npm-oidc-no-reply@github.com>`, SLSA provenance in the transparency log).
+- **Steady state:** every later release follows the recipe in the parent `AGENTS.md`. PR to `main`, merge, tag the merged commit `vX.Y.Z`, push the tag.
 
 ## Bootstrap steps (done, kept for the record)
 

@@ -23,19 +23,15 @@ On a switch, stock runs first. This package runs after, so a policy here wins fo
 
 ## Install
 
-From npm:
-
 ```bash
 pi install npm:pi-model-thinking
 ```
 
-From the local checkout instead:
+Then `/reload`. For development, install the local checkout instead:
 
 ```bash
 pi install ~/source/pi/packages/pi-model-thinking
 ```
-
-Then `/reload`.
 
 ## Menu
 
