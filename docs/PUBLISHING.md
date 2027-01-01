@@ -3,16 +3,18 @@
 ## Status
 
 - **Repo:** `pungggi/pi-model-thinking`, public, default branch `main`. Created 2027-01-01.
-- **npm name:** `pi-model-thinking`, free on 2027-01-01. Not published yet.
-- **Bootstrap 0.1.0: pending.** It is a manual publish from a laptop, as `AGENTS.md` describes. The npm session on this machine was not valid on 2027-01-01 (`npm whoami` returned `E401`), so the publish did not happen.
+- **npm name:** `pi-model-thinking`. `0.1.0` published manually on 2027-01-01 (npm user `ngsoftware`, no provenance, as the bootstrap requires).
+- **Guard:** `prepublishOnly` is back on `main` (`74c53dc`). Local `npm publish` is blocked again.
+- **Trusted Publisher:** the owner adds it on npmjs.com. See the table below. Tick **Allowed actions: `npm publish`**.
+- **`0.1.1`:** the first CI publish. It validates the Trusted Publisher and must land within 2 days of creating it.
 
-## Bootstrap steps
+## Bootstrap steps (done, kept for the record)
 
-1. `npm whoami` must print the package owner (`ngsoftware`). If it prints `E401`, log in again first.
-2. Temporarily drop the `prepublishOnly` script from `package.json`. Commit that on a branch and merge it, so the guard never lives on a laptop copy only.
-3. `npm publish --access public`, with no `--provenance`. Provenance needs the Trusted Publisher, which needs the package.
-4. Restore `prepublishOnly` and commit.
-5. On npmjs.com, open the package, **Settings, Trusted Publisher**, and add the row below. Tick **Allowed actions: `npm publish`**.
+1. `npm whoami` printed the package owner (`ngsoftware`).
+2. `prepublishOnly` was dropped on a branch and merged through PR #1.
+3. `npm publish --access public --provenance=false`. The flag is needed: `publishConfig.provenance: true` in `package.json` otherwise makes npm refuse with `EUSAGE ... not supported for provider: null`. The publish asked for a browser OTP.
+4. `prepublishOnly` was restored through PR #2.
+5. Add the Trusted Publisher on npmjs.com (table below).
 6. Ship `0.1.1` through the CI recipe within 2 days. Check `npm view pi-model-thinking@0.1.1 _npmUser dist.attestations` and expect `GitHub Actions` and a provenance attestation.
 
 | field | value |

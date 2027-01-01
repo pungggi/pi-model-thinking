@@ -1,6 +1,6 @@
 {
   "name": "pi-model-thinking",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Per-model thinking policy for pi: pin a fixed thinking level per model, or restore the last level you set on that model.",
   "keywords": [
     "pi-package",
